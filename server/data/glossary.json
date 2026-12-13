@@ -1,0 +1,62 @@
+[
+  {
+    "term": "SOC (Security Operations Center)",
+    "category": "Operations",
+    "definition": "A centralized team and command facility of cybersecurity professionals tasked with continuously monitoring, detecting, analyzing, and responding to cybersecurity incidents using organizational technology and processes."
+  },
+  {
+    "term": "SIEM (Security Information and Event Management)",
+    "category": "Technology",
+    "definition": "A software platform that aggregates, normalizes, and analyzes log and event data from applications, network devices, and security infrastructure to provide real-time threat detection, correlation, alerting, and compliance reporting."
+  },
+  {
+    "term": "EDR (Endpoint Detection and Response)",
+    "category": "Technology",
+    "definition": "An integrated endpoint security solution that records system-level behaviors, process trees, file modifications, and network connections to detect malicious activity and enable remote containment (e.g. host network isolation) and investigation."
+  },
+  {
+    "term": "IOC (Indicator of Compromise)",
+    "category": "Threat Intelligence",
+    "definition": "Forensic evidence of potential intrusion or malicious activity observed on a system or network. Examples include malicious IP addresses, known malware file hashes (MD5, SHA-256), suspicious C2 domain names, or registry run keys."
+  },
+  {
+    "term": "TTP (Tactics, Techniques, and Procedures)",
+    "category": "Threat Intelligence",
+    "definition": "The patterns of activities, behaviors, and methods associated with specific cyber threat actors. Tactics represent the adversary's tactical goal (e.g. Initial Access), Techniques describe how they achieve it (e.g. Phishing), and Procedures detail the exact execution implementation."
+  },
+  {
+    "term": "MITRE ATT&CK",
+    "category": "Framework",
+    "definition": "A globally accessible knowledge base of adversary tactics and techniques based on real-world observations. It provides a standardized taxonomy for cybersecurity analysts to categorize and assess security controls and threat behaviors."
+  },
+  {
+    "term": "Containment",
+    "category": "Incident Response",
+    "definition": "The phase of incident response focused on limiting the scope, spread, and damage of an active security incident. Actions include isolating compromised endpoints from the network, disabling hijacked user accounts, and blocking adversary IP addresses at the perimeter."
+  },
+  {
+    "term": "Eradication",
+    "category": "Incident Response",
+    "definition": "The phase of incident response that removes all remnants of the threat from the environment, including terminating malicious processes, deleting persistence mechanisms (registry keys, scheduled tasks), revoking compromised credentials, and patching vulnerabilities."
+  },
+  {
+    "term": "Recovery",
+    "category": "Incident Response",
+    "definition": "The process of safely restoring affected systems, services, and data to normal business operation from clean, verified backups, confirming system integrity, and applying enhanced monitoring to ensure the adversary does not regain access."
+  },
+  {
+    "term": "Root Cause Analysis (RCA)",
+    "category": "Analysis",
+    "definition": "A structured problem-solving methodology used during incident post-mortems to discover the fundamental vulnerability, policy failure, or architectural deficiency that allowed the incident to occur, preventing future recurrence."
+  },
+  {
+    "term": "False Positive",
+    "category": "Triage",
+    "definition": "A security alert incorrectly indicating that malicious activity is occurring when the observed behavior is actually legitimate, authorized, or benign software functionality."
+  },
+  {
+    "term": "Evidence Preservation",
+    "category": "Forensics",
+    "definition": "The forensic practice of capturing, cataloging, and maintaining the chain of custody for digital evidence (such as volatile RAM dumps, disk images, firewall logs, and audit records) ensuring integrity and admissibility for legal or audit purposes."
+  }
+]

@@ -1,0 +1,85 @@
+{
+  "profile": {
+    "username": "trainee_analyst",
+    "displayName": "SOC Trainee",
+    "currentRank": "Junior SOC Apprentice",
+    "totalScore": 0,
+    "maxPossibleScore": 700,
+    "startedAt": "2026-09-27T12:28:56.906Z"
+  },
+  "cases": {
+    "case1": {
+      "id": "case1",
+      "status": "available",
+      "score": 0,
+      "maxScore": 100,
+      "answeredQuestions": {},
+      "actionsTaken": [],
+      "evidenceCollected": [],
+      "notes": "",
+      "isCompleted": false,
+      "completedAt": null,
+      "flagRevealed": false,
+      "unlockedFlag": null
+    },
+    "case2": {
+      "id": "case2",
+      "status": "available",
+      "score": 0,
+      "maxScore": 150,
+      "answeredQuestions": {},
+      "actionsTaken": [],
+      "evidenceCollected": [],
+      "notes": "",
+      "isCompleted": false,
+      "completedAt": null,
+      "flagRevealed": false,
+      "unlockedFlag": null
+    },
+    "case3": {
+      "id": "case3",
+      "status": "available",
+      "score": 0,
+      "maxScore": 200,
+      "answeredQuestions": {},
+      "actionsTaken": [],
+      "evidenceCollected": [],
+      "notes": "",
+      "isCompleted": false,
+      "completedAt": null,
+      "flagRevealed": false,
+      "unlockedFlag": null
+    },
+    "case4": {
+      "id": "case4",
+      "status": "available",
+      "score": 0,
+      "maxScore": 250,
+      "answeredQuestions": {},
+      "actionsTaken": [],
+      "evidenceCollected": [],
+      "notes": "",
+      "isCompleted": false,
+      "completedAt": null,
+      "flagRevealed": false,
+      "unlockedFlag": null
+    }
+  },
+  "auditLog": [
+    {
+      "id": "audit_1790512137253_nfc7",
+      "timestamp": "2026-09-27T12:28:57.253Z",
+      "actionType": "FULL_LAB_RESET",
+      "description": "Entire lab progress and scores were reset."
+    }
+  ],
+  "queryHistory": [
+    {
+      "timestamp": "2026-09-27T12:36:15.940Z",
+      "caseId": "case1",
+      "query": "SecurityEvent | where EventID == 4625",
+      "success": true,
+      "resultCount": 14
+    }
+  ]
+}

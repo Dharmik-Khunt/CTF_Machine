@@ -1,0 +1,22 @@
+{
+  "name": "defensive-ctf-machine",
+  "version": "1.0.0",
+  "description": "SOC Analyst Incident Response Lab — Defensive CTF Machine",
+  "scripts": {
+    "start": "npm run start --prefix server",
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client",
+    "install:all": "npm install && npm install --prefix server && npm install --prefix client",
+    "test:server": "npm test --prefix server"
+  },
+  "keywords": [
+    "ctf",
+    "soc",
+    "incident-response",
+    "blue-team",
+    "cybersecurity",
+    "siem"
+  ],
+  "author": "SOC IR Lab Team",
+  "license": "MIT"
+}

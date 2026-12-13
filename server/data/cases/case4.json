@@ -1,0 +1,262 @@
+{
+  "id": "case4",
+  "title": "Case 4: Ransomware-like Activity and Incident Response",
+  "difficulty": "Expert",
+  "category": "Endpoint Security and Incident Response",
+  "points": 250,
+  "estimatedTime": "45-60 mins",
+  "scenario": "A catastrophic ransomware attack unfolded on developer workstation 'WKST-DEV-04'. A fake software update ('update_patch.exe') deleted Volume Shadow Copies using vssadmin, disabled Windows boot recovery, rapidly encrypted user documents with a '.locked' extension, and leveraged the compromised 'svc_backup' account to spread across internal SMB shares to 'FILESRV02'. The trainee must establish incident scope, prioritize containment, verify backup immutability, and execute structured recovery.",
+  "learningObjectives": [
+    "Identify ransomware execution precursors such as shadow copy deletion and recovery inhibition",
+    "Scope enterprise-wide lateral movement across SMB/RPC protocol telemetry",
+    "Identify compromised privileged service accounts abused for spread",
+    "Verify backup repository integrity and understand write-once-read-many (WORM) immutability",
+    "Execute the NIST SP 800-61 incident response lifecycle: Containment, Eradication, Recovery, and Lessons Learned"
+  ],
+  "backgroundConcepts": {
+    "shadowCopyDeletion": "Ransomware routinely runs 'vssadmin.exe delete shadows /all /quiet' and 'bcdedit /set {default} recoveryenabled No' to inhibit victims from restoring files locally without paying.",
+    "serviceAccountAbuse": "High-privilege accounts (like backup service accounts) with wide network share access are primary targets for ransomware operators to propagate encryption across servers.",
+    "immutableBackups": "Immutable backups cannot be altered, encrypted, or deleted by any user or compromised credential for a predefined retention duration."
+  },
+  "mitreMapping": [
+    {
+      "tactic": "Impact",
+      "techniqueId": "T1486",
+      "techniqueName": "Data Encrypted for Impact",
+      "relevance": "Mass encryption of local and network share files with .locked extension.",
+      "url": "https://attack.mitre.org/techniques/T1486/"
+    },
+    {
+      "tactic": "Impact",
+      "techniqueId": "T1490",
+      "techniqueName": "Inhibit System Recovery",
+      "relevance": "Execution of 'vssadmin delete shadows /all /quiet' and bcdedit.",
+      "url": "https://attack.mitre.org/techniques/T1490/"
+    },
+    {
+      "tactic": "Lateral Movement",
+      "techniqueId": "T1021.002",
+      "techniqueName": "Remote Services: SMB/Windows Admin Shares",
+      "relevance": "Propagation from WKST-DEV-04 to FILESRV02 over port 445.",
+      "url": "https://attack.mitre.org/techniques/T1021/002/"
+    },
+    {
+      "tactic": "Defense Evasion",
+      "techniqueId": "T1078.002",
+      "techniqueName": "Valid Accounts: Domain Accounts",
+      "relevance": "Abuse of compromised svc_backup service account credentials.",
+      "url": "https://attack.mitre.org/techniques/T1078/002/"
+    }
+  ],
+  "prewrittenQueries": [
+    {
+      "name": "Shadow Copy Deletion Precursors",
+      "query": "DeviceProcessEvents | where ProcessName == \"vssadmin.exe\"",
+      "description": "Locate commands attempting to delete volume shadow copies"
+    },
+    {
+      "name": "Mass File Renaming & Ransom Notes",
+      "query": "DeviceFileEvents | where Action == \"FileRenamed\"",
+      "description": "Identify files receiving the ransomware encryption extension"
+    },
+    {
+      "name": "Service Account SMB Activity",
+      "query": "SmbEvents | where Account contains \"svc_backup\"",
+      "description": "Trace all network share connections made using the compromised service account"
+    }
+  ],
+  "hostGraph": {
+    "nodes": [
+      { "id": "WKST-DEV-04", "label": "WKST-DEV-04 (10.0.2.14)", "status": "infected", "role": "Patient Zero", "desc": "Initial execution of update_patch.exe" },
+      { "id": "FILESRV02", "label": "FILESRV02 (10.0.1.20)", "status": "compromised", "role": "File Server", "desc": "SharedEngineering share encrypted via SMB" },
+      { "id": "CORP-DC01", "label": "CORP-DC01 (10.0.1.5)", "status": "targeted", "role": "Domain Controller", "desc": "Authentication attempts observed, blocked" },
+      { "id": "BACKUP-SRV", "label": "BACKUP-SRV (10.0.1.50)", "status": "protected", "role": "Immutable Backup Repo", "desc": "WORM protection blocked unauthorized write" }
+    ],
+    "links": [
+      { "source": "WKST-DEV-04", "target": "FILESRV02", "protocol": "SMB 445", "status": "spread" },
+      { "source": "WKST-DEV-04", "target": "CORP-DC01", "protocol": "SMB 445", "status": "targeted" },
+      { "source": "WKST-DEV-04", "target": "BACKUP-SRV", "protocol": "SMB 445", "status": "denied" }
+    ]
+  },
+  "backupReport": {
+    "repository": "Immutable-AirGapped-Veeam-Repo",
+    "status": "HEALTHY_INTACT",
+    "lastCleanSnapshot": "2026-09-27T00:00:00Z",
+    "wormLockExpires": "2026-10-27T00:00:00Z",
+    "tamperingDetected": "None (Write attempts blocked by hardware immutable lock)",
+    "recoveryReady": true
+  },
+  "questions": [
+    {
+      "id": "q4_1",
+      "title": "Patient Zero Workstation",
+      "prompt": "What is the hostname of the initial compromised workstation where ransomware executed first?",
+      "type": "text",
+      "acceptedAnswers": ["WKST-DEV-04"],
+      "points": 30,
+      "hintPenalty": 5,
+      "hints": [
+        "Review DeviceProcessEvents for the first instance of vssadmin or update_patch.exe.",
+        "It belongs to the development team."
+      ],
+      "explanation": "Workstation WKST-DEV-04 was Patient Zero where update_patch.exe was first executed."
+    },
+    {
+      "id": "q4_2",
+      "title": "Initial Malicious Binary",
+      "prompt": "What was the name of the executable file launched by the user that initiated the ransomware behavior?",
+      "type": "text",
+      "acceptedAnswers": ["update_patch.exe"],
+      "points": 30,
+      "hintPenalty": 5,
+      "hints": [
+        "Check the ParentProcessName of vssadmin.exe in DeviceProcessEvents.",
+        "The file was downloaded into the user's Downloads folder."
+      ],
+      "explanation": "File 'update_patch.exe' executed and immediately spawned recovery inhibition commands."
+    },
+    {
+      "id": "q4_3",
+      "title": "Shadow Copy Deletion Utility",
+      "prompt": "What native Windows administrative utility was executed to delete Volume Shadow Copies?",
+      "type": "text",
+      "acceptedAnswers": ["vssadmin.exe", "vssadmin"],
+      "points": 35,
+      "hintPenalty": 5,
+      "hints": [
+        "Search DeviceProcessEvents for commands with 'delete shadows'.",
+        "It is the Volume Shadow Copy administration command-line tool."
+      ],
+      "explanation": "Command 'vssadmin.exe delete shadows /all /quiet' was run to delete all restore points."
+    },
+    {
+      "id": "q4_4",
+      "title": "Compromised Service Account",
+      "prompt": "Which compromised domain service account was abused to authenticate and encrypt files on FILESRV02?",
+      "type": "text",
+      "acceptedAnswers": ["svc_backup@apexcorp.internal", "svc_backup"],
+      "points": 35,
+      "hintPenalty": 5,
+      "hints": [
+        "Filter SmbEvents for connections to FILESRV02.",
+        "The account begins with 'svc_'."
+      ],
+      "explanation": "The domain account 'svc_backup' was hijacked and used for lateral SMB authentication."
+    },
+    {
+      "id": "q4_5",
+      "title": "Ransomware Extension",
+      "prompt": "What file extension was appended to documents during the encryption process?",
+      "type": "text",
+      "acceptedAnswers": [".locked", "locked"],
+      "points": 35,
+      "hintPenalty": 5,
+      "hints": [
+        "Review the FileName column in DeviceFileEvents for renamed items.",
+        "It ends with '.locked'."
+      ],
+      "explanation": "Files were renamed with the '.locked' extension upon encryption."
+    },
+    {
+      "id": "q4_6",
+      "title": "Backup Repository Status",
+      "prompt": "What is the integrity status of the immutable backup repository on BACKUP-SRV?",
+      "type": "text",
+      "acceptedAnswers": ["HEALTHY_INTACT", "intact", "clean", "healthy"],
+      "points": 35,
+      "hintPenalty": 5,
+      "hints": [
+        "Check the BackupMonitoring table or event evt_414.",
+        "Status contains HEALTHY."
+      ],
+      "explanation": "The repository status is 'HEALTHY_INTACT' because WORM immutability blocked tampering."
+    },
+    {
+      "id": "q4_7",
+      "title": "NIST IR Recovery Sequence",
+      "prompt": "Which option represents the correct Incident Response order of operations for recovery?",
+      "type": "multiple_choice",
+      "options": [
+        "Restore backups immediately -> Reconnect network -> Investigate later",
+        "Pay ransom demand -> Decrypt files -> Resume operations",
+        "Contain compromised hosts and disable svc_backup -> Eradicate malware and verify root cause -> Restore from immutable backups into isolated VLAN -> Reconnect with continuous monitoring",
+        "Reboot all domain controllers -> Delete affected shares -> Close incident"
+      ],
+      "correctAnswer": "Contain compromised hosts and disable svc_backup -> Eradicate malware and verify root cause -> Restore from immutable backups into isolated VLAN -> Reconnect with continuous monitoring",
+      "points": 50,
+      "hintPenalty": 10,
+      "hints": [
+        "According to NIST SP 800-61, you must contain the threat and eradicate malicious presence before restoring systems.",
+        "Never restore into a compromised environment without eradication."
+      ],
+      "explanation": "Proper incident response dictates containment and root-cause eradication before restoring from clean immutable backups."
+    }
+  ],
+  "availableActions": [
+    {
+      "id": "action_isolate_endpoints",
+      "name": "Isolate Infected Hosts (WKST-DEV-04 & FILESRV02)",
+      "isAppropriate": true,
+      "pointsReward": 25,
+      "feedback": "Both WKST-DEV-04 and FILESRV02 isolated from the corporate subnet to stop SMB spread."
+    },
+    {
+      "id": "action_disable_service_account",
+      "name": "Disable Compromised Account (svc_backup)",
+      "isAppropriate": true,
+      "pointsReward": 20,
+      "feedback": "svc_backup disabled in Active Directory and all Kerberos/NTLM tickets invalidated."
+    },
+    {
+      "id": "action_validate_backups",
+      "name": "Validate Immutable Backup Integrity",
+      "isAppropriate": true,
+      "pointsReward": 15,
+      "feedback": "Automated verification confirmed zero tampering on BACKUP-SRV repository."
+    },
+    {
+      "id": "action_block_smb_lateral",
+      "name": "Block Internal SMB Port 445 Between Subnets",
+      "isAppropriate": true,
+      "pointsReward": 10,
+      "feedback": "Internal microsegmentation firewall rules applied to prevent lateral SMB spreading."
+    },
+    {
+      "id": "action_pay_ransom",
+      "name": "Contact Threat Actor and Pay Ransom",
+      "isAppropriate": false,
+      "pointsPenalty": 40,
+      "feedback": "Critical Strategic Error: Paying ransoms violates corporate policy, does not guarantee decryption, and funds cybercriminal organizations when clean immutable backups exist!"
+    },
+    {
+      "id": "action_restore_premature",
+      "name": "Restore Systems Without Containment",
+      "isAppropriate": false,
+      "pointsPenalty": 35,
+      "feedback": "Critical Error: Restoring systems while malware is still active and service account is compromised results in immediate re-encryption of restored data."
+    }
+  ],
+  "requiredActions": ["action_isolate_endpoints", "action_disable_service_account", "action_validate_backups"],
+  "postInvestigationExplanation": {
+    "summary": "This scenario demonstrates a full ransomware attack lifecycle. Beginning with Trojan execution via a deceptive update, the payload immediately inhibited system recovery by deleting Volume Shadow Copies. Using harvested domain credentials (svc_backup), the adversary executed automated lateral SMB encryption against FILESRV02. Because the organization implemented air-gapped immutable backup storage (WORM), the disaster recovery team could safely restore all data without paying ransom.",
+    "keyTakeaways": [
+      "Process execution rules monitoring 'vssadmin delete shadows' provide essential early warning alerts for ransomware.",
+      "Service accounts must follow the principle of least privilege and be excluded from interactive or non-designated server logons.",
+      "Immutable, air-gapped backups are the single most critical defense against modern double-extortion ransomware."
+    ]
+  },
+  "interviewQuestions": [
+    {
+      "question": "Why do ransomware operators execute vssadmin delete shadows?",
+      "answer": "Windows Volume Shadow Copies allow administrators and users to revert files to previous unencrypted versions. Deleting shadow copies prevents local self-recovery, forcing victims to rely on offline backups or pay the ransom."
+    },
+    {
+      "question": "What is the difference between air-gapped and immutable backups?",
+      "answer": "Air-gapped backups are physically or logically disconnected from the production network. Immutable backups use write-once-read-many (WORM) storage controls where data cannot be overwritten, encrypted, or deleted by any administrative account until a retention policy expires."
+    },
+    {
+      "question": "What are the core containment priorities when enterprise ransomware is detected?",
+      "answer": "Immediately isolate patient zero and any infected servers from the network, disable compromised service/domain accounts, block SMB/RPC ports between subnets, preserve forensic memory images, and verify backup immutability before initiating recovery."
+    }
+  ]
+}

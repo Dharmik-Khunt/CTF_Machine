@@ -1,0 +1,235 @@
+{
+  "id": "case3",
+  "title": "Case 3: Data Exfiltration and Suspicious Outbound Traffic",
+  "difficulty": "Advanced",
+  "category": "Network Security and Data Loss Prevention",
+  "points": 200,
+  "estimatedTime": "35-45 mins",
+  "scenario": "The SOC detects unusually massive outbound network traffic from finance workstation 'WKST-FIN-09' outside normal business hours (01:30 - 02:15 UTC). Telemetry reveals that the machine accessed an internal confidential merger share ('\\\\CORP-FILE01\\Confidential_Mergers') moments before transferring over 4.2 GB of encrypted data to an untrusted external cloud storage service.",
+  "learningObjectives": [
+    "Establish behavioral network baselines to detect anomalous data egress spikes",
+    "Correlate Windows File Access Auditing (Event 4663) with perimeter firewall flow logs",
+    "Analyze NetFlow byte metrics to calculate data exfiltration volumes",
+    "Identify Data Loss Prevention (DLP) policy violation indicators",
+    "Coordinate forensic evidence preservation for potential insider threat or external compromise investigation"
+  ],
+  "backgroundConcepts": {
+    "networkBaselining": "Organizations establish typical daily traffic profiles. Large transfers occurring in the middle of the night (01:00 - 03:00) represent high-confidence behavioral anomalies.",
+    "event4663": "Windows Security Event 4663 audits access attempts to specific files, displaying the username, process name, object name, and access mask (e.g. Read, Write, Delete).",
+    "dataExfiltrationChannels": "Adversaries exfiltrate data over standard encrypted protocols (HTTPS/443) using legitimate or pseudo-legitimate cloud storage providers to blend in with normal web browsing."
+  },
+  "mitreMapping": [
+    {
+      "tactic": "Collection",
+      "techniqueId": "T1039",
+      "techniqueName": "Data from Network Shared Drive",
+      "relevance": "Accessing Project_Titan_Valuation.zip from \\\\CORP-FILE01\\Confidential_Mergers.",
+      "url": "https://attack.mitre.org/techniques/T1039/"
+    },
+    {
+      "tactic": "Exfiltration",
+      "techniqueId": "T1567.002",
+      "techniqueName": "Exfiltration Over Web Service: Exfiltration to Cloud Storage",
+      "relevance": "Uploading 4.2 GB of data to mega-cloud-storage-sync.net.",
+      "url": "https://attack.mitre.org/techniques/T1567/002/"
+    },
+    {
+      "tactic": "Exfiltration",
+      "techniqueId": "T1048.003",
+      "techniqueName": "Exfiltration Over Alternative Protocol: Symmetric Encrypted Non-C2",
+      "relevance": "Using HTTPS port 443 with encrypted payloads to bypass basic inspection.",
+      "url": "https://attack.mitre.org/techniques/T1048/003/"
+    }
+  ],
+  "prewrittenQueries": [
+    {
+      "name": "Allowed Outbound Firewall Streams",
+      "query": "CommonSecurityLog | where DeviceAction == \"Allow\"",
+      "description": "Inspect all perimeter firewall sessions that successfully passed egress filters"
+    },
+    {
+      "name": "Audit File Access to Shares",
+      "query": "SecurityEvent | where EventID == 4663",
+      "description": "Review file read/write audit events on confidential internal network shares"
+    },
+    {
+      "name": "DLP Violations",
+      "query": "DlpEvents | where Severity == \"Critical\"",
+      "description": "Identify triggers from automated Data Loss Prevention monitors"
+    }
+  ],
+  "networkStats": {
+    "baselineHourlyBytes": 5000000,
+    "totalExfiltratedBytes": 4285400000,
+    "totalExfiltratedGB": 4.28,
+    "trafficByHour": [
+      { "hour": "22:00", "bytes": 8200000, "baseline": 6000000, "isAnomaly": false },
+      { "hour": "23:00", "bytes": 4100000, "baseline": 5000000, "isAnomaly": false },
+      { "hour": "00:00", "bytes": 3500000, "baseline": 4000000, "isAnomaly": false },
+      { "hour": "01:00", "bytes": 1770000000, "baseline": 4000000, "isAnomaly": true },
+      { "hour": "02:00", "bytes": 2515400000, "baseline": 4000000, "isAnomaly": true },
+      { "hour": "03:00", "bytes": 2900000, "baseline": 4000000, "isAnomaly": false }
+    ]
+  },
+  "questions": [
+    {
+      "id": "q3_1",
+      "title": "Exfiltrating Endpoint IP",
+      "prompt": "What is the internal IP address of the workstation responsible for the massive outbound transfer?",
+      "type": "text",
+      "acceptedAnswers": ["10.0.4.15"],
+      "points": 25,
+      "hintPenalty": 5,
+      "hints": [
+        "Check the SourceIP field in CommonSecurityLog or DlpEvents.",
+        "The IP belongs to subnet 10.0.4.0/24."
+      ],
+      "explanation": "Workstation IP 10.0.4.15 generated all the high-volume outbound sessions."
+    },
+    {
+      "id": "q3_2",
+      "title": "Exfiltrating Hostname",
+      "prompt": "What is the hostname of the workstation?",
+      "type": "text",
+      "acceptedAnswers": ["WKST-FIN-09"],
+      "points": 25,
+      "hintPenalty": 5,
+      "hints": [
+        "Check the SourceHost column in CommonSecurityLog or NetFlow.",
+        "It belongs to the Finance department."
+      ],
+      "explanation": "The workstation hostname is WKST-FIN-09."
+    },
+    {
+      "id": "q3_3",
+      "title": "Compromised / Suspicious Account",
+      "prompt": "Which user account authenticated to the machine and accessed the confidential files?",
+      "type": "text",
+      "acceptedAnswers": ["r.vance@apexcorp.internal", "r.vance"],
+      "points": 25,
+      "hintPenalty": 5,
+      "hints": [
+        "Review the Account column in SecurityEvent (EventID 4663) or CommonSecurityLog.",
+        "The username is 'r.vance'."
+      ],
+      "explanation": "User r.vance@apexcorp.internal was logged on when the files were accessed and exfiltrated."
+    },
+    {
+      "id": "q3_4",
+      "title": "Confidential File Accessed",
+      "prompt": "What is the exact filename of the confidential archive accessed from the file server immediately prior to exfiltration?",
+      "type": "text",
+      "acceptedAnswers": ["Project_Titan_Valuation.zip"],
+      "points": 30,
+      "hintPenalty": 5,
+      "hints": [
+        "Filter SecurityEvent for EventID == 4663.",
+        "Look at the FileAccessed column."
+      ],
+      "explanation": "The file 'Project_Titan_Valuation.zip' was read from \\\\CORP-FILE01\\Confidential_Mergers at 01:10:15Z."
+    },
+    {
+      "id": "q3_5",
+      "title": "External Destination IP",
+      "prompt": "What external IP address received the exfiltrated data?",
+      "type": "text",
+      "acceptedAnswers": ["198.51.100.99"],
+      "points": 30,
+      "hintPenalty": 5,
+      "hints": [
+        "Inspect the DestinationIP in CommonSecurityLog for high BytesSent events.",
+        "The IP starts with 198.51.100."
+      ],
+      "explanation": "Destination IP 198.51.100.99 was contacted across multiple large TCP streams."
+    },
+    {
+      "id": "q3_6",
+      "title": "Adversary Exfiltration Domain",
+      "prompt": "What external domain name resolved to the destination IP?",
+      "type": "text",
+      "acceptedAnswers": ["mega-cloud-storage-sync.net"],
+      "points": 30,
+      "hintPenalty": 5,
+      "hints": [
+        "Review DnsEvents or the DestinationDomain column in CommonSecurityLog.",
+        "The domain ends in '-sync.net'."
+      ],
+      "explanation": "The domain 'mega-cloud-storage-sync.net' was queried via DNS and used for data egress."
+    },
+    {
+      "id": "q3_7",
+      "title": "Total Exfiltrated Data Volume (GB)",
+      "prompt": "Approximately how many gigabytes (GB) of data were exfiltrated during the 01:30 - 02:15 UTC window? (Enter numeric value, e.g. 4.2 or 4.3)",
+      "type": "numeric",
+      "correctAnswer": "4.28",
+      "tolerance": 0.2,
+      "points": 35,
+      "hintPenalty": 5,
+      "hints": [
+        "Sum the BytesSent column across the 5 CommonSecurityLog sessions (850MB + 920MB + 890MB + 860MB + 765.4MB).",
+        "Total is ~4,285,400,000 bytes, which equals approximately 4.28 GB."
+      ],
+      "explanation": "A total of 4,285,400,000 bytes (4.28 GB) was transferred out of the enterprise network."
+    }
+  ],
+  "availableActions": [
+    {
+      "id": "action_isolate_wkst",
+      "name": "Isolate Workstation (WKST-FIN-09)",
+      "isAppropriate": true,
+      "pointsReward": 20,
+      "feedback": "Host WKST-FIN-09 isolated via EDR containment policy, preventing further outbound data egress."
+    },
+    {
+      "id": "action_block_egress",
+      "name": "Block Destination IP & Sinkhole Domain",
+      "isAppropriate": true,
+      "pointsReward": 15,
+      "feedback": "Firewall egress rule created blocking 198.51.100.99; mega-cloud-storage-sync.net blackholed on enterprise DNS."
+    },
+    {
+      "id": "action_preserve_forensics",
+      "name": "Preserve Firewall & File Audit Evidence",
+      "isAppropriate": true,
+      "pointsReward": 15,
+      "feedback": "Forensic snapshot of firewall logs, NetFlow flow records, and Windows Security audit logs secured for legal discovery."
+    },
+    {
+      "id": "action_delete_share",
+      "name": "Format and Wipe File Server Share",
+      "isAppropriate": false,
+      "pointsPenalty": 25,
+      "feedback": "Catastrophic Mistake: Wiping the file server destroys business data and eliminates critical forensic audit logs."
+    },
+    {
+      "id": "action_close_ticket",
+      "name": "Close Incident as Authorized Cloud Backup",
+      "isAppropriate": false,
+      "pointsPenalty": 25,
+      "feedback": "Severe Error: The destination is an untrusted third-party service and the transfer occurred outside business hours with no change ticket."
+    }
+  ],
+  "requiredActions": ["action_isolate_wkst", "action_block_egress", "action_preserve_forensics"],
+  "postInvestigationExplanation": {
+    "summary": "The incident demonstrates unauthorized data staging and exfiltration (T1567.002). The attacker leveraged compromised credentials or an insider threat context on WKST-FIN-09 to access sensitive acquisition documents on a corporate network share, followed immediately by multi-gigabyte egress over TLS port 443 to an unsanctioned cloud storage provider.",
+    "keyTakeaways": [
+      "Network baseline monitoring is essential for identifying out-of-hours high-volume data transfers.",
+      "File share access auditing (Event 4663) bridges the gap between what files were read and what traffic left the network.",
+      "Preservation of chain-of-custody and digital evidence is mandatory in data breach investigations."
+    ]
+  },
+  "interviewQuestions": [
+    {
+      "question": "How do you detect data exfiltration when traffic is encrypted via HTTPS?",
+      "answer": "Through behavioral NetFlow analysis (high volume of BytesSent vs BytesReceived), destination domain categorization, DNS query telemetry, TLS certificate inspection, and correlating file read events with subsequent outbound network spikes."
+    },
+    {
+      "question": "What is the importance of Windows Event ID 4663 in forensic investigations?",
+      "answer": "Event 4663 provides granular auditing of object access, logging exactly which user account, from what process, accessed or modified a specific file on a file system or network share."
+    },
+    {
+      "question": "What containment steps should be prioritized during active data exfiltration?",
+      "answer": "Immediately isolate the originating endpoint to sever network connectivity, apply firewall egress drop rules on the destination IP/domain, revoke user sessions, and preserve volatile system logs before attackers can clear them."
+    }
+  ]
+}

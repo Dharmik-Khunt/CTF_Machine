@@ -1,0 +1,217 @@
+{
+  "id": "case1",
+  "title": "Case 1: Brute-Force Attack and Account Compromise",
+  "difficulty": "Beginner",
+  "category": "Identity and Access Security",
+  "points": 100,
+  "estimatedTime": "20-30 mins",
+  "scenario": "The SOC receives multiple failed login alerts for employee account 'j.doe'. The attempts originate from an unfamiliar external IP address in Russia known as a Tor exit node. Shortly after the burst of failed logins, a successful logon (Event 4624, LogonType 10) occurs, followed by reconnaissance commands.",
+  "learningObjectives": [
+    "Identify authentication anomalies across Windows Event logs (Event ID 4625 vs 4624)",
+    "Distinguish between standard local logons (LogonType 2) and Remote Desktop connections (LogonType 10)",
+    "Correlate failed authentication volume with subsequent successful breach indicators",
+    "Formulate an effective containment strategy to revoke sessions and block external adversary infrastructure",
+    "Understand the MITRE ATT&CK framework mapping for T1110 (Brute Force) and T1078 (Valid Accounts)"
+  ],
+  "backgroundConcepts": {
+    "bruteForceVsSpray": "Password spraying tests a single weak password across many accounts to bypass lockout thresholds. In contrast, standard brute force attempts multiple passwords against a single target account in rapid succession.",
+    "logonTypes": "LogonType 2 = Interactive (local keyboard/screen). LogonType 3 = Network (SMB, share access). LogonType 10 = RemoteInteractive (Remote Desktop Protocol / Terminal Services).",
+    "event4625": "Windows Security Event 4625 records failed logons. Status code 0xC000006A indicates correct username with bad password.",
+    "torNodes": "Tor exit nodes disguise an attacker's origin, routing malicious traffic through onion routing layers."
+  },
+  "mitreMapping": [
+    {
+      "tactic": "Credential Access",
+      "techniqueId": "T1110.001",
+      "techniqueName": "Brute Force: Password Guessing",
+      "relevance": "Adversary repeatedly attempted passwords against j.doe via RDP.",
+      "url": "https://attack.mitre.org/techniques/T1110/001/"
+    },
+    {
+      "tactic": "Initial Access",
+      "techniqueId": "T1078",
+      "techniqueName": "Valid Accounts",
+      "relevance": "Upon guessing credentials, the adversary authenticated successfully.",
+      "url": "https://attack.mitre.org/techniques/T1078/"
+    },
+    {
+      "tactic": "Discovery",
+      "techniqueId": "T1087.002",
+      "techniqueName": "Account Discovery: Domain Account",
+      "relevance": "Post-compromise execution of 'net user /domain' and 'whoami /all'.",
+      "url": "https://attack.mitre.org/techniques/T1087/002/"
+    }
+  ],
+  "prewrittenQueries": [
+    {
+      "name": "Failed Logons Filter",
+      "query": "SecurityEvent | where EventID == 4625",
+      "description": "Filter all failed Windows authentication attempts across all endpoints"
+    },
+    {
+      "name": "Investigate Suspicious External IP",
+      "query": "SecurityEvent | where SourceIP == \"185.220.101.5\"",
+      "description": "Filter all telemetry associated with the external Tor exit node"
+    },
+    {
+      "name": "High & Critical Alerts",
+      "query": "SecurityAlert | where Severity == \"Critical\"",
+      "description": "Review SIEM detection rule alerts for high-fidelity triggers"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1_1",
+      "title": "Compromised Account Identification",
+      "prompt": "Identify the employee account experiencing repeated authentication failures and subsequent compromise.",
+      "type": "text",
+      "acceptedAnswers": ["j.doe@apexcorp.internal", "j.doe"],
+      "points": 15,
+      "hintPenalty": 5,
+      "hints": [
+        "Check the Account field in the failed logon events (EventID 4625).",
+        "The username is in the apexcorp.internal domain starting with 'j.'."
+      ],
+      "explanation": "Account 'j.doe@apexcorp.internal' was targeted with 14 failed RDP logon attempts before a successful logon."
+    },
+    {
+      "id": "q1_2",
+      "title": "Adversary Source IP",
+      "prompt": "What external IP address originated the suspicious authentication attempts?",
+      "type": "text",
+      "acceptedAnswers": ["185.220.101.5"],
+      "points": 15,
+      "hintPenalty": 5,
+      "hints": [
+        "Look at the SourceIP column in the SecurityEvent table for EventID 4625.",
+        "The IP is registered in Russia and begins with '185.220'."
+      ],
+      "explanation": "IP 185.220.101.5 was correlated in ThreatIntel logs as a known Tor exit node."
+    },
+    {
+      "id": "q1_3",
+      "title": "Failed Attempt Volume",
+      "prompt": "How many failed logon attempts (EventID 4625) occurred from this suspicious IP?",
+      "type": "numeric",
+      "correctAnswer": "14",
+      "tolerance": 0,
+      "points": 15,
+      "hintPenalty": 5,
+      "hints": [
+        "Run the query: SecurityEvent | where EventID == 4625 and SourceIP == \"185.220.101.5\"",
+        "Count the number of resulting rows between 02:45:01Z and 02:53:45Z."
+      ],
+      "explanation": "Exactly 14 consecutive Event 4625 records were logged from 185.220.101.5 against j.doe."
+    },
+    {
+      "id": "q1_4",
+      "title": "Successful Breach Timestamp",
+      "prompt": "What is the exact UTC timestamp when the adversary successfully authenticated (Event 4624)?",
+      "type": "text",
+      "acceptedAnswers": ["2026-09-27T03:14:22Z", "2026-09-27 03:14:22", "03:14:22"],
+      "allowSubstring": true,
+      "points": 15,
+      "hintPenalty": 5,
+      "hints": [
+        "Query for Event 4624 with SourceIP == '185.220.101.5'.",
+        "Notice the TimeGenerated column for the critical severity event."
+      ],
+      "explanation": "At 2026-09-27T03:14:22Z, a successful RemoteInteractive logon was recorded."
+    },
+    {
+      "id": "q1_5",
+      "title": "Windows Logon Type",
+      "prompt": "What numeric Windows LogonType was recorded during the successful breach logon (indicating Remote Desktop)?",
+      "type": "numeric",
+      "correctAnswer": "10",
+      "tolerance": 0,
+      "points": 15,
+      "hintPenalty": 5,
+      "hints": [
+        "In Windows Security auditing, LogonType 2 is console, LogonType 3 is network, and LogonType 10 is Remote Desktop.",
+        "Check the LogonType column of event evt_118."
+      ],
+      "explanation": "LogonType 10 indicates RemoteInteractive logon, confirming direct RDP session access."
+    },
+    {
+      "id": "q1_6",
+      "title": "Incident Escalation Decision",
+      "prompt": "Should this event be escalated to Tier 2 / Incident Response, or closed as benign?",
+      "type": "multiple_choice",
+      "options": [
+        "Close alert as benign user mistyping password",
+        "Escalate to Tier 2 Incident Response as confirmed compromise",
+        "Wait 24 hours to see if more alerts trigger",
+        "Only reset user password without escalating"
+      ],
+      "correctAnswer": "Escalate to Tier 2 Incident Response as confirmed compromise",
+      "points": 15,
+      "hintPenalty": 5,
+      "hints": [
+        "A successful login followed repeated failures from an external Tor exit node, and discovery commands were executed.",
+        "This is an active confirmed intrusion requiring formal incident handling."
+      ],
+      "explanation": "This represents a confirmed credential compromise with active adversary access. Immediate escalation is required."
+    }
+  ],
+  "availableActions": [
+    {
+      "id": "action_disable_account",
+      "name": "Disable Compromised Account",
+      "isAppropriate": true,
+      "pointsReward": 10,
+      "feedback": "Successfully disabled j.doe account in Active Directory, preventing further unauthorized logons."
+    },
+    {
+      "id": "action_block_ip",
+      "name": "Block Malicious Source IP",
+      "isAppropriate": true,
+      "pointsReward": 10,
+      "feedback": "Firewall rule created dropping all inbound traffic from 185.220.101.5."
+    },
+    {
+      "id": "action_revoke_sessions",
+      "name": "Revoke Active Sessions & VPN",
+      "isAppropriate": true,
+      "pointsReward": 5,
+      "feedback": "Terminated active RDP and VPN tunnels associated with j.doe."
+    },
+    {
+      "id": "action_isolate_dc",
+      "name": "Isolate Domain Controller (CORP-DC01)",
+      "isAppropriate": false,
+      "pointsPenalty": 15,
+      "feedback": "Disruptive Error: Isolating the Domain Controller cripples enterprise authentication for all legitimate staff. The breach is currently contained to CORP-RDP01."
+    },
+    {
+      "id": "action_close_premature",
+      "name": "Close Incident",
+      "isAppropriate": false,
+      "pointsPenalty": 20,
+      "feedback": "Severe Error: Closing an active intrusion before containment allows the adversary to establish persistence and move laterally."
+    }
+  ],
+  "requiredActions": ["action_disable_account", "action_block_ip"],
+  "postInvestigationExplanation": {
+    "summary": "The adversary leveraged automated RDP brute-force password guessing against the perimeter jump host CORP-RDP01, targeting user j.doe. After 14 attempts, valid credentials were discovered. Upon gaining access, the attacker executed basic enumeration commands before the SOC intervened.",
+    "keyTakeaways": [
+      "Perimeter RDP (TCP 3389) should never be exposed directly to the public internet.",
+      "Account lockout policies and MFA enforcement on all external-facing portals prevent single-account brute forcing.",
+      "Threat intelligence correlation immediately turns an ambiguous failed logon alert into high-fidelity evidence."
+    ]
+  },
+  "interviewQuestions": [
+    {
+      "question": "What is the difference between Windows LogonType 2, 3, and 10?",
+      "answer": "LogonType 2 is Interactive (physical keyboard/mouse logon). LogonType 3 is Network (e.g. mapping an SMB share or RPC call). LogonType 10 is RemoteInteractive (connecting via Remote Desktop Protocol / RDP)."
+    },
+    {
+      "question": "How do you distinguish between a brute force attack and password spraying?",
+      "answer": "Brute force attempts many passwords against one or few accounts rapidly (often triggering lockout). Password spraying attempts one or two common passwords across thousands of accounts to stay below lockout thresholds."
+    },
+    {
+      "question": "Why is an alert with repeated 4625 events followed by a 4624 from the same IP considered high priority?",
+      "answer": "Because it demonstrates that an adversary's brute-force or dictionary attempt succeeded, resulting in an active compromised session."
+    }
+  ]
+}
